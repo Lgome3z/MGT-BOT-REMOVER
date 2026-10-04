@@ -135,3 +135,19 @@ Everyone codes. Roles define ownership, not who's allowed to touch what.
 - Botometer (Indiana University OSoMe). The best-known bot-scoring tool (Twitter); good model for a "score + reasons" design.
 - Meta's quarterly Adversarial Threat Reports. Real examples of coordinated inauthentic behavior, including political campaigns.
 - U.S. Senate Intelligence Committee report on Russian social media influence (Vol. 2) and the accompanying research reports. Documents Instagram's role in divisive influence campaigns.
+
+---
+
+## 14. Running the Extension (Dev)
+
+The extension code lives in the `extension/` folder.
+
+1. Open Chrome and go to `chrome://extensions`.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and pick the `extension/` folder.
+4. Log in to Instagram with a **throwaway account** and open any post (a URL with `/p/` or `/reel/`).
+5. Open DevTools (Cmd+Option+J on Mac) and look for `[MGT Bot Remover]` messages.
+
+**What Phase 1 does:** every comment on the post gets a red outline, and its `{ username, text }` is logged to the console. Comments that load later (scrolling, "load more") are picked up too. The post's own caption also counts as a comment for now.
+
+**After changing code:** click the reload icon on the extension's card in `chrome://extensions`, then refresh the Instagram tab.
