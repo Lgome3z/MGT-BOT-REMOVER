@@ -3,7 +3,7 @@
 **Course:** MGT103 (Stevens), the entrepreneurial process: identify a problem, solve it, ship a finished product
 **Team:** 3 people, all can code, heavy use of AI coding tools. Roles not yet assigned (see proposal below).
 **Timeline:** Deadlines TBD. Goal is to start early before the semester gets busy.
-**Last updated:** October 4, 2026
+**Last updated:** November 30, 2026
 
 ---
 
@@ -108,6 +108,18 @@ The overall verdict is that this is **feasible as a desktop browser extension de
 | 6. Evaluation | Labeled sample (~200 comments), measure accuracy and false positives | Numbers to show in the demo |
 | 7. Polish & demo | UI cleanup, "why flagged" tooltips, pitch | Demo-ready |
 
+### Status (November 2026)
+
+| Phase | Status |
+|---|---|
+| 0–1 | ✅ Done and merged |
+| 2. Customer validation | 📝 Interview guide ready in `docs/customer-interviews.md`; interviews still to do |
+| 3. OF-bot detector | ✅ Built (`extension/rules/spam.js`) — needs testing on a real spam-heavy post |
+| 4. Profile enrichment | ✅ Built, opt-in (`extension/profile.js`, `rules/account.js`). Date joined not included yet |
+| 5. Political bot detection | ✅ Behavior-only signals built (`rules/behavior.js`) + fairness tests. No text classifier (rules only, by choice) |
+| 6. Evaluation | 🧰 Tools built (labeling mode + `tools/evaluate.js`); the ~200-comment labeled sample still has to be collected |
+| 7. Polish & demo | ✅ "Why flagged" lists, popup; demo script in `docs/demo-script.md` |
+
 ## 11. Proposed Roles (to be confirmed)
 
 - **Extension lead:** page parsing, labels, hide/show, popup UI
@@ -140,14 +152,69 @@ Everyone codes. Roles define ownership, not who's allowed to touch what.
 
 ## 14. Running the Extension (Dev)
 
-The extension code lives in the `extension/` folder.
-
 1. Open Chrome and go to `chrome://extensions`.
 2. Turn on **Developer mode** (top right).
 3. Click **Load unpacked** and pick the `extension/` folder.
 4. Log in to Instagram with a **throwaway account** and open any post (a URL with `/p/` or `/reel/`).
-5. Open DevTools (Cmd+Option+J on Mac) and look for `[MGT Bot Remover]` messages.
-
-**What Phase 1 does:** every comment on the post gets a red outline, and its `{ username, text }` is logged to the console. Comments that load later (scrolling, "load more") are picked up too. The post's own caption also counts as a comment for now.
+5. Click the extension's icon (pin it from the puzzle-piece menu) to open the popup.
 
 **After changing code:** click the reload icon on the extension's card in `chrome://extensions`, then refresh the Instagram tab.
+
+### What it does
+
+- Every comment is scored from 0 to 100 by adding up weak signals. Comments over the cut-off get a red **Likely bot** or orange **Suspicious** badge. **Click the badge** to see why it was flagged.
+- The post author's own comments (including the caption) are never flagged.
+- **Popup settings:**
+  - *Show labels*: turn the whole thing on/off.
+  - *Hide flagged comments*: hides flagged comments for you only. Nothing is deleted or reported.
+  - *Sensitivity*: Low / Medium / High. Higher catches more bots but flags more real people.
+  - *Check profiles of suspicious accounts* (off by default): looks up followers, following, posts and bio for already-flagged comments only. Max 15 lookups per post, one every 2 seconds, cached for 7 days, and it pauses for 30 minutes if Instagram pushes back. Use a throwaway account.
+  - *Labeling mode*: adds **Bot / Human** buttons to every comment so you can build a test set (see §15).
+
+### Signals
+
+| File | Signals |
+|---|---|
+| `rules/spam.js` (Tier 1) | self-promo phrases ("check my bio"), adult/OF promo, scam wording, "contact @someone", links, emoji spam, generic praise, username patterns, default avatar |
+| `rules/account.js` (Tier 2) | 0 posts, follows many but few followers, promo bio; **verified** and **established** accounts lower the score |
+| `rules/behavior.js` (Phase 5) | same/near-same text from several accounts on one post, one account flooding a post, ALL CAPS, `!!!!`, hashtag walls |
+
+Weights are starting guesses. Tune them with real labeled data (§15).
+
+## 15. Tests and Evaluation
+
+Requires [Node.js](https://nodejs.org) (v18+). Nothing to install.
+
+```bash
+node --test                                   # unit tests + fairness tests
+node tools/evaluate.js tools/example-labels.json   # try the evaluation script
+```
+
+- `tests/fairness.test.js` checks our core rule: mirrored comments (left/right swapped) must get **identical** scores, and the rule files must never mention parties or politicians. If it fails, fix the rule, not the test.
+- **Measuring accuracy (Phase 6):** turn on *Labeling mode*, mark comments as Bot or Human on real posts (aim for ~200, from both political sides and from spam-heavy posts), then click **Export labels** in the popup and run `node tools/evaluate.js ~/Downloads/mgt-labels-YYYY-MM-DD.json`. It prints precision, recall and false positive rate for each sensitivity, and lists the mistakes so you know which rule to fix. Exported label files are git-ignored because they contain other people's comments.
+
+## 16. Code Map
+
+```
+extension/
+  manifest.json      Chrome extension config (Manifest V3)
+  settings.js        default settings shared by content script and popup
+  rules/engine.js    scoring engine: adds up signals, picks the level
+  rules/spam.js      Tier 1 spam / OF / scam signals
+  rules/account.js   Tier 2 profile signals
+  rules/behavior.js  coordination + style signals (viewpoint-neutral)
+  profile.js         opt-in, rate-limited, cached profile lookups
+  content.js         finds comments on the page, draws badges, hides, labeling mode
+  styles.css         badge / outline styles
+  popup/             the settings window
+tests/               node --test unit and fairness tests
+tools/evaluate.js    accuracy report from exported labels
+docs/                interview guide (Phase 2) and demo script (Phase 7)
+```
+
+### Known limitations
+
+- Instagram changes its page layout often; if nothing gets labeled, the comment finder in `content.js` (`findCommentContainer`) probably needs a fix.
+- Profile lookups use the same internal endpoint Instagram's website uses. It can change or be rate-limited at any time.
+- "Date joined" (from *About this account*) isn't used yet.
+- Desktop Chrome only.

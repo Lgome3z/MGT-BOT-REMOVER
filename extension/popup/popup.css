@@ -1,0 +1,115 @@
+/* popup.css: styles for the window that opens when you click the extension icon. */
+
+:root {
+  --bg: #ffffff;
+  --card: #f3f4f6;
+  --text: #111827;
+  --muted: #6b7280;
+  --accent: #d93025;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18181b;
+    --card: #27272a;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+  }
+}
+
+/* Make the "hidden" attribute always win over display rules below. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  width: 300px;
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+h1 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.card {
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+
+small,
+.note {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+button {
+  padding: 4px 10px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.buttons {
+  display: flex;
+  gap: 6px;
+}
+
+#label-count {
+  margin: 8px 0 6px;
+}
+
+#stats-message {
+  margin: 0;
+}

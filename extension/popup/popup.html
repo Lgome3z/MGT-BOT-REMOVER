@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MGT Bot Remover</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>MGT Bot Remover</h1>
+
+    <!-- Counts for the Instagram tab that's open right now. -->
+    <section id="stats" class="card">
+      <p id="stats-message">Open an Instagram post to see results.</p>
+      <dl id="stats-numbers" hidden>
+        <div><dt>Comments checked</dt><dd id="stat-scanned">0</dd></div>
+        <div><dt>Suspicious</dt><dd id="stat-suspicious">0</dd></div>
+        <div><dt>Likely bots</dt><dd id="stat-likely">0</dd></div>
+        <div><dt>Hidden</dt><dd id="stat-hidden">0</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <label class="row">
+        <span>Show labels</span>
+        <input type="checkbox" id="enabled" />
+      </label>
+      <label class="row">
+        <span>Hide flagged comments</span>
+        <input type="checkbox" id="hideFlagged" />
+      </label>
+      <label class="column">
+        <span>Sensitivity: <strong id="sensitivity-name">Medium</strong></span>
+        <input type="range" id="sensitivity" min="0" max="2" step="1" />
+        <small>Higher sensitivity flags more comments, but makes more mistakes.</small>
+      </label>
+    </section>
+
+    <section class="card">
+      <label class="row">
+        <span>Check profiles of suspicious accounts</span>
+        <input type="checkbox" id="profileLookups" />
+      </label>
+      <small>
+        Looks up followers, posts and bio, only for comments that already look suspicious
+        (max 15 per post, cached for a week). This sends extra requests to Instagram, so use a
+        throwaway account.
+      </small>
+    </section>
+
+    <!-- Phase 6: build a labeled sample to measure accuracy. -->
+    <section class="card">
+      <h2>Measure accuracy</h2>
+      <label class="row">
+        <span>Labeling mode</span>
+        <input type="checkbox" id="labelMode" />
+      </label>
+      <small>Adds "Bot" / "Human" buttons to every comment so you can build a test set.</small>
+      <p id="label-count">0 comments labeled</p>
+      <div class="buttons">
+        <button type="button" id="export-labels">Export labels</button>
+        <button type="button" id="clear-labels">Clear labels</button>
+      </div>
+    </section>
+
+    <p class="note">
+      Flags are based on behavior, never on opinions. Hiding only changes what you see;
+      nothing is deleted or reported.
+    </p>
+
+    <script src="../settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
