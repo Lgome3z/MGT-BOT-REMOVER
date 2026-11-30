@@ -15,7 +15,7 @@ function save(key, value) {
 async function setUpSettings() {
   const settings = await chrome.storage.sync.get(MGT.DEFAULT_SETTINGS);
 
-  for (const key of ["enabled", "hideFlagged"]) {
+  for (const key of ["enabled", "hideFlagged", "profileLookups"]) {
     const checkbox = document.getElementById(key);
     checkbox.checked = settings[key];
     checkbox.addEventListener("change", () => save(key, checkbox.checked));

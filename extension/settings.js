@@ -12,4 +12,5 @@ MGT.DEFAULT_SETTINGS = {
   enabled: true, // show labels at all
   hideFlagged: false, // hide comments marked "Suspicious" or "Likely bot"
   sensitivity: "medium", // "low", "medium" or "high" (see rules/engine.js)
+  profileLookups: false, // Tier 2: look up profiles of suspicious accounts (profile.js)
 };

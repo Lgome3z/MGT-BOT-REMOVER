@@ -35,7 +35,8 @@ const DEFAULT_AVATAR_ID = "44884218_345707102882519_2446069589734326272_n";
 let settings = { ...MGT.DEFAULT_SETTINGS };
 
 // Every comment we've found on the current page, in page order. Each one:
-//   { container, username, text, hasDefaultAvatar, isAuthor, input, result, bar, renderedKey }
+//   { container, username, text, hasDefaultAvatar, isAuthor, input, result, bar, renderedKey,
+//     profile, profileRequested }
 let records = [];
 
 // Instagram changes pages without a full reload, so we remember the URL
@@ -138,14 +139,37 @@ function scoreAll() {
 
   for (const r of records) {
     r.isAuthor = author !== null && r.username === author;
+    const profile = r.profile || null;
     r.input = {
       username: r.username,
       text: r.text,
-      hasDefaultAvatar: r.hasDefaultAvatar,
+      // If the picture wasn't on the page, the profile lookup can tell us.
+      hasDefaultAvatar:
+        r.hasDefaultAvatar === null && profile && !profile.missing ? profile.hasDefaultAvatar : r.hasDefaultAvatar,
       context: {},
-      profile: null,
+      profile,
     };
     r.result = r.isAuthor ? null : MGT.scoreComment(r.input, settings.sensitivity);
+  }
+}
+
+// Tier 2 (Phase 4): if the user turned on profile lookups, look up the
+// profiles of comments that are ALREADY flagged from their text alone.
+// Each record is only looked up once. When the answer comes back, we
+// re-score and re-draw.
+function requestProfiles() {
+  if (!settings.enabled || !settings.profileLookups) return;
+
+  for (const r of records) {
+    if (r.profileRequested || !r.result || r.result.level === "none") continue;
+    r.profileRequested = true;
+
+    MGT.profiles.get(r.username).then((profile) => {
+      if (!profile || !records.includes(r)) return;
+      r.profile = profile;
+      scoreAll();
+      renderAll();
+    });
   }
 }
 
@@ -225,6 +249,7 @@ function resetPage() {
   }
   records = [];
   currentUrl = location.href;
+  MGT.profiles.resetPageBudget();
 }
 
 function scanForComments() {
@@ -234,6 +259,7 @@ function scanForComments() {
   collectNewComments();
   scoreAll();
   renderAll();
+  requestProfiles();
 }
 
 // True if a page change was made by us (adding/removing our label bar),
@@ -288,6 +314,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   for (const [key, change] of Object.entries(changes)) settings[key] = change.newValue;
   scoreAll();
   renderAll();
+  requestProfiles();
 });
 
 // Load saved settings, then do the first scan.
