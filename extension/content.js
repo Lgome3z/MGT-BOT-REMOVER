@@ -179,49 +179,119 @@ function requestProfiles() {
 
 // ---------- Showing labels and hiding comments ----------
 
-// Build the label bar: a colored badge ("Likely bot · 72") that opens a
-// list of reasons when clicked.
-function buildBar(r) {
-  const { level, score, reasons } = r.result;
+// ---------- Labeling mode (Phase 6) ----------
+// In labeling mode, every comment gets "Bot" / "Human" buttons. Your answers
+// are saved (chrome.storage.local) and can be exported from the popup, then
+// measured with tools/evaluate.js.
 
+const LABELS_KEY = "mgtLabels";
+let labels = {}; // id -> saved label (see saveLabel)
+
+// A stable id for a comment: which post, who wrote it, and what it says.
+function labelId(r) {
+  const post = location.pathname.match(/\/(p|reel)\/[^/]+/);
+  return `${post ? post[0] : location.pathname}|${r.username}|${r.text.slice(0, 100)}`;
+}
+
+async function saveLabel(r, label) {
+  const id = labelId(r);
+  const saved = await chrome.storage.local.get(LABELS_KEY);
+  const all = saved[LABELS_KEY] || {};
+
+  if (all[id] && all[id].label === label) {
+    delete all[id]; // clicking the same button again removes the label
+  } else {
+    all[id] = {
+      label, // "bot" or "human"
+      input: r.input, // everything the rules saw, so evaluate.js can re-score it later
+      scoreAtLabel: r.result.score,
+      levelAtLabel: r.result.level,
+      reasons: r.result.reasons.map((x) => x.reason),
+      postUrl: location.origin + location.pathname,
+      labeledAt: new Date().toISOString(),
+    };
+  }
+  await chrome.storage.local.set({ [LABELS_KEY]: all });
+  // storage.onChanged (below) updates `labels` and re-draws.
+}
+
+function buildLabelButtons(r) {
+  const current = labels[labelId(r)];
+  const wrap = document.createElement("span");
+  wrap.className = "mgt-label-buttons";
+  wrap.append("Your label: ");
+
+  for (const label of ["bot", "human"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mgt-label-button";
+    if (current && current.label === label) button.classList.add("mgt-selected");
+    button.textContent = label === "bot" ? "Bot" : "Human";
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      saveLabel(r, label);
+    });
+    wrap.appendChild(button);
+  }
+  return wrap;
+}
+
+// ---------- Showing labels and hiding comments ----------
+
+// Build the bar under a comment: a colored badge ("Likely bot · 72") that
+// opens a list of reasons when clicked, plus label buttons in labeling mode.
+function buildBar(r, level) {
   const bar = document.createElement("div");
   bar.className = "mgt-bar";
 
-  const badge = document.createElement("button");
-  badge.type = "button";
-  badge.className = `mgt-badge mgt-${level}`;
-  badge.textContent = `${level === "likely" ? "Likely bot" : "Suspicious"} · ${score}`;
-  badge.title = "Click to see why this was flagged";
+  if (level !== "none") {
+    const { score, reasons } = r.result;
 
-  const why = document.createElement("ul");
-  why.className = "mgt-why";
-  why.hidden = true;
-  for (const reason of reasons) {
-    const li = document.createElement("li");
-    li.textContent = reason.weight < 0 ? `${reason.reason} (lowers score)` : reason.reason;
-    why.appendChild(li);
+    const badge = document.createElement("button");
+    badge.type = "button";
+    badge.className = `mgt-badge mgt-${level}`;
+    badge.textContent = `${level === "likely" ? "Likely bot" : "Suspicious"} · ${score}`;
+    badge.title = "Click to see why this was flagged";
+
+    const why = document.createElement("ul");
+    why.className = "mgt-why";
+    why.hidden = true;
+    for (const reason of reasons) {
+      const li = document.createElement("li");
+      li.textContent = reason.weight < 0 ? `${reason.reason} (lowers score)` : reason.reason;
+      why.appendChild(li);
+    }
+
+    badge.addEventListener("click", (event) => {
+      // Don't let Instagram treat this click as a click on the comment.
+      event.preventDefault();
+      event.stopPropagation();
+      why.hidden = !why.hidden;
+    });
+
+    bar.append(badge);
+    if (settings.labelMode) bar.append(buildLabelButtons(r));
+    bar.append(why);
+  } else {
+    bar.append(buildLabelButtons(r));
   }
-
-  badge.addEventListener("click", (event) => {
-    // Don't let Instagram treat this click as a click on the comment.
-    event.preventDefault();
-    event.stopPropagation();
-    why.hidden = !why.hidden;
-  });
-
-  bar.append(badge, why);
   return bar;
 }
 
 // Update one comment on the page to match its score and the settings.
 function renderRecord(r) {
   const level = settings.enabled && r.result ? r.result.level : "none";
-  const hide = settings.enabled && settings.hideFlagged && level !== "none";
+  // Labeling mode shows every comment (you can't label what you can't see).
+  const showBar = level !== "none" || (settings.labelMode && r.result !== null);
+  const hide = settings.enabled && settings.hideFlagged && !settings.labelMode && level !== "none";
+  const label = settings.labelMode && r.result ? (labels[labelId(r)] || {}).label : "";
 
   // Only touch the page if something changed. Otherwise our own changes
   // would trigger another scan, forever.
-  const key = [level, r.result && r.result.score, hide, r.result && r.result.reasons.map((x) => x.reason).join()].join("|");
-  const barMissing = level !== "none" && !(r.bar && r.bar.isConnected);
+  const reasonsText = r.result ? r.result.reasons.map((x) => x.reason).join() : "";
+  const key = [level, r.result && r.result.score, hide, settings.labelMode, label, reasonsText].join("|");
+  const barMissing = showBar && !(r.bar && r.bar.isConnected);
   if (r.renderedKey === key && !barMissing) return;
   r.renderedKey = key;
 
@@ -231,8 +301,8 @@ function renderRecord(r) {
 
   if (r.bar) r.bar.remove();
   r.bar = null;
-  if (level !== "none") {
-    r.bar = buildBar(r);
+  if (showBar) {
+    r.bar = buildBar(r, level);
     r.container.appendChild(r.bar);
   }
 }
@@ -312,8 +382,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message && message.type === "mgt:getStats") sendResponse(getStats());
 });
 
-// When the popup changes a setting, re-score and re-draw right away.
+// When the popup changes a setting (or a label is saved), re-draw right away.
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes[LABELS_KEY]) {
+    labels = changes[LABELS_KEY].newValue || {};
+    renderAll();
+    return;
+  }
   if (area !== "sync") return;
   for (const [key, change] of Object.entries(changes)) settings[key] = change.newValue;
   scoreAll();
@@ -321,9 +396,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   requestProfiles();
 });
 
-// Load saved settings, then do the first scan.
-chrome.storage.sync.get(MGT.DEFAULT_SETTINGS, (saved) => {
+// Load saved settings and labels, then do the first scan.
+chrome.storage.sync.get(MGT.DEFAULT_SETTINGS, async (saved) => {
   settings = { ...MGT.DEFAULT_SETTINGS, ...saved };
+  labels = (await chrome.storage.local.get(LABELS_KEY))[LABELS_KEY] || {};
   console.log(LOG_PREFIX, "content script loaded", settings);
   scanForComments();
 });

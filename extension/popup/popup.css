@@ -101,6 +101,15 @@ button {
   cursor: pointer;
 }
 
+.buttons {
+  display: flex;
+  gap: 6px;
+}
+
+#label-count {
+  margin: 8px 0 6px;
+}
+
 #stats-message {
   margin: 0;
 }

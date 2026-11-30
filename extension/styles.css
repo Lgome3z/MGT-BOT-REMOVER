@@ -55,3 +55,26 @@
 .mgt-why[hidden] {
   display: none;
 }
+
+/* Labeling mode buttons (Phase 6). */
+.mgt-label-buttons {
+  margin-left: 8px;
+  opacity: 0.85;
+}
+
+.mgt-label-button {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mgt-label-button.mgt-selected {
+  background: #1a73e8;
+  border-color: #1a73e8;
+  color: #fff;
+}

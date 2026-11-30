@@ -47,6 +47,21 @@
       </small>
     </section>
 
+    <!-- Phase 6: build a labeled sample to measure accuracy. -->
+    <section class="card">
+      <h2>Measure accuracy</h2>
+      <label class="row">
+        <span>Labeling mode</span>
+        <input type="checkbox" id="labelMode" />
+      </label>
+      <small>Adds "Bot" / "Human" buttons to every comment so you can build a test set.</small>
+      <p id="label-count">0 comments labeled</p>
+      <div class="buttons">
+        <button type="button" id="export-labels">Export labels</button>
+        <button type="button" id="clear-labels">Clear labels</button>
+      </div>
+    </section>
+
     <p class="note">
       Flags are based on behavior, never on opinions. Hiding only changes what you see;
       nothing is deleted or reported.

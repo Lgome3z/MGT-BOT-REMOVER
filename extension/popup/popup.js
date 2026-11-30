@@ -15,7 +15,7 @@ function save(key, value) {
 async function setUpSettings() {
   const settings = await chrome.storage.sync.get(MGT.DEFAULT_SETTINGS);
 
-  for (const key of ["enabled", "hideFlagged", "profileLookups"]) {
+  for (const key of ["enabled", "hideFlagged", "profileLookups", "labelMode"]) {
     const checkbox = document.getElementById(key);
     checkbox.checked = settings[key];
     checkbox.addEventListener("change", () => save(key, checkbox.checked));
@@ -53,6 +53,64 @@ async function refreshStats() {
     numbers.hidden = true;
   }
 }
+
+// ---------- Labels (Phase 6) ----------
+
+const LABELS_KEY = "mgtLabels"; // same key as content.js
+
+async function getLabels() {
+  return (await chrome.storage.local.get(LABELS_KEY))[LABELS_KEY] || {};
+}
+
+async function refreshLabelCount() {
+  const items = Object.values(await getLabels());
+  const bots = items.filter((item) => item.label === "bot").length;
+  document.getElementById("label-count").textContent =
+    `${items.length} comment${items.length === 1 ? "" : "s"} labeled (${bots} bot, ${items.length - bots} human)`;
+}
+
+// Download all labels as a JSON file. Open it with tools/evaluate.js.
+async function exportLabels() {
+  const items = Object.values(await getLabels());
+  const file = {
+    exportedAt: new Date().toISOString(),
+    extensionVersion: chrome.runtime.getManifest().version,
+    items,
+  };
+  const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `mgt-labels-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+// Clearing needs two clicks, so labels aren't lost by accident.
+function setUpClearButton() {
+  const button = document.getElementById("clear-labels");
+  let armed = false;
+  button.addEventListener("click", async () => {
+    if (!armed) {
+      armed = true;
+      button.textContent = "Click again to clear";
+      setTimeout(() => {
+        armed = false;
+        button.textContent = "Clear labels";
+      }, 3000);
+      return;
+    }
+    await chrome.storage.local.remove(LABELS_KEY);
+    armed = false;
+    button.textContent = "Clear labels";
+  });
+}
+
+document.getElementById("export-labels").addEventListener("click", exportLabels);
+setUpClearButton();
+refreshLabelCount();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes[LABELS_KEY]) refreshLabelCount();
+});
 
 setUpSettings();
 refreshStats();

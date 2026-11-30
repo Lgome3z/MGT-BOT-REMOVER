@@ -1,0 +1,16 @@
+{
+  "note": "MADE-UP examples for trying tools/evaluate.js. Not real data; don't report these numbers.",
+  "items": [
+    { "label": "bot", "input": { "username": "anna_bella48211", "text": "Check my bio for spicy pics 🔞", "hasDefaultAvatar": true, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": null } },
+    { "label": "bot", "input": { "username": "lucy.rose_77", "text": "dm me babe 😘", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": null } },
+    { "label": "bot", "input": { "username": "mark_trades", "text": "I earned $4,200 a week thanks to @fx_mentor_jay, contact him on WhatsApp", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": null } },
+    { "label": "bot", "input": { "username": "patriot_voice_2291", "text": "They are lying to you, share this before it gets deleted", "hasDefaultAvatar": true, "context": { "duplicateAccounts": 4, "userCommentCount": 1 }, "profile": null } },
+    { "label": "bot", "input": { "username": "real_news_now", "text": "Wake up people", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 9 }, "profile": null } },
+    { "label": "bot", "input": { "username": "jenny.k", "text": "Great post", "hasDefaultAvatar": true, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": { "followers": 8, "following": 2400, "posts": 0, "bio": "", "externalUrl": "", "isVerified": false } } },
+    { "label": "human", "input": { "username": "maria.lopez", "text": "This is such a beautiful place, I went there last summer", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": null } },
+    { "label": "human", "input": { "username": "tom.reed", "text": "Lol same 😂", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": null } },
+    { "label": "human", "input": { "username": "sam_k", "text": "I COMPLETELY DISAGREE WITH THIS!!!!", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 5 }, "profile": null } },
+    { "label": "human", "input": { "username": "dave_photo", "text": "Link in bio for the full photo set", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": { "followers": 5400, "following": 600, "posts": 320, "bio": "Photographer", "externalUrl": "", "isVerified": false } } },
+    { "label": "human", "input": { "username": "chris1998", "text": "nice pic", "hasDefaultAvatar": false, "context": { "duplicateAccounts": 0, "userCommentCount": 1 }, "profile": null } }
+  ]
+}

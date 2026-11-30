@@ -181,3 +181,6 @@ cython_debug/
 .cursorindexingignore
 # macOS folder settings files
 .DS_Store
+
+# Exported labeling data (contains other people's usernames and comments)
+mgt-labels-*.json
