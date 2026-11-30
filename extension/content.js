@@ -1,6 +1,7 @@
 // content.js
-// Phase 1 feasibility spike: find every comment on an Instagram post,
-// outline it on the page, and log { username, text } to the console.
+// Runs on instagram.com. Finds the comments on a post, scores each one with
+// the rules engine (rules/*.js, loaded before this file), adds a label that
+// explains why it was flagged, and hides flagged comments if the user asked.
 //
 // Rule from CLAUDE.md: we never select elements by Instagram's obfuscated
 // CSS class names (they change often). Instead we rely on structure:
@@ -11,9 +12,12 @@
 // Prefix for all our console messages so they're easy to filter.
 const LOG_PREFIX = "[MGT Bot Remover]";
 
-// Attribute we add to comments we've already handled, so we don't
-// process (or log) the same comment twice.
+// Attribute we add to comments we've already found, so we only extract
+// each comment once.
 const SEEN_ATTR = "data-mgt-seen";
+
+// Attribute that tells styles.css how to outline a comment.
+const LEVEL_ATTR = "data-mgt-level";
 
 // Instagram pages whose URL looks like /something/ but are NOT user profiles.
 const NOT_USERNAMES = new Set([
@@ -22,6 +26,23 @@ const NOT_USERNAMES = new Set([
 
 // Short UI words that show up in comment blocks but are not the comment text.
 const UI_WORDS = new Set(["Reply", "See translation", "Edited", "Verified"]);
+
+// Part of the file name Instagram uses for its default "no photo" avatar.
+// If Instagram changes it, this signal just stops firing (nothing breaks).
+const DEFAULT_AVATAR_ID = "44884218_345707102882519_2446069589734326272_n";
+
+// Current settings (the popup changes them; see settings.js for defaults).
+let settings = { ...MGT.DEFAULT_SETTINGS };
+
+// Every comment we've found on the current page, in page order. Each one:
+//   { container, username, text, hasDefaultAvatar, isAuthor, input, result, bar, renderedKey }
+let records = [];
+
+// Instagram changes pages without a full reload, so we remember the URL
+// and start fresh when it changes.
+let currentUrl = location.href;
+
+// ---------- Finding comments on the page ----------
 
 // Only scan on post pages (/p/...) and reel pages (/reel/...).
 function isPostPage() {
@@ -55,7 +76,7 @@ function findCommentContainer(timeEl) {
   return best;
 }
 
-// Pull the username and comment text out of a comment box.
+// Pull the username, comment text and profile-picture info out of a comment box.
 function extractComment(container) {
   // The first profile link in the box is the commenter.
   let username = null;
@@ -73,25 +94,156 @@ function extractComment(container) {
     if (value.length > text.length) text = value;
   }
 
-  return { username, text };
+  // Profile picture: true = default "no photo" avatar, false = a real photo,
+  // null = we couldn't find the picture.
+  let hasDefaultAvatar = null;
+  const img = container.querySelector("img");
+  if (img) hasDefaultAvatar = (img.getAttribute("src") || "").includes(DEFAULT_AVATAR_ID);
+
+  return { username, text, hasDefaultAvatar };
 }
 
-// Find all comments on the page that we haven't handled yet.
-function scanForComments() {
-  if (!isPostPage()) return;
+// The post's author is linked in the post's <header>. Their own comments
+// (including the caption, which looks just like a comment) are never flagged.
+function getPostAuthor() {
+  for (const link of document.querySelectorAll("header a[href]")) {
+    const username = usernameFromLink(link);
+    if (username) return username;
+  }
+  return null;
+}
 
+// Find comments we haven't seen yet and add them to `records`.
+function collectNewComments() {
   for (const timeEl of document.querySelectorAll("time")) {
     const container = findCommentContainer(timeEl);
     if (!container || container.hasAttribute(SEEN_ATTR)) continue;
-
     container.setAttribute(SEEN_ATTR, "true");
-    const comment = extractComment(container);
 
-    // Phase 1 "done when": every comment gets outlined and logged.
-    container.style.outline = "2px solid #ff4d4f";
-    container.style.outlineOffset = "2px";
-    console.log(LOG_PREFIX, comment);
+    const comment = extractComment(container);
+    if (!comment.username) continue;
+    records.push({ container, ...comment });
   }
+
+  // Forget comments Instagram removed from the page.
+  records = records.filter((r) => r.container.isConnected);
+}
+
+// ---------- Scoring ----------
+
+// Score every comment. We re-score all of them each time because some
+// signals depend on the whole comment section, and settings can change.
+function scoreAll() {
+  const author = getPostAuthor();
+
+  for (const r of records) {
+    r.isAuthor = author !== null && r.username === author;
+    r.input = {
+      username: r.username,
+      text: r.text,
+      hasDefaultAvatar: r.hasDefaultAvatar,
+      context: {},
+      profile: null,
+    };
+    r.result = r.isAuthor ? null : MGT.scoreComment(r.input, settings.sensitivity);
+  }
+}
+
+// ---------- Showing labels and hiding comments ----------
+
+// Build the label bar: a colored badge ("Likely bot · 72") that opens a
+// list of reasons when clicked.
+function buildBar(r) {
+  const { level, score, reasons } = r.result;
+
+  const bar = document.createElement("div");
+  bar.className = "mgt-bar";
+
+  const badge = document.createElement("button");
+  badge.type = "button";
+  badge.className = `mgt-badge mgt-${level}`;
+  badge.textContent = `${level === "likely" ? "Likely bot" : "Suspicious"} · ${score}`;
+  badge.title = "Click to see why this was flagged";
+
+  const why = document.createElement("ul");
+  why.className = "mgt-why";
+  why.hidden = true;
+  for (const reason of reasons) {
+    const li = document.createElement("li");
+    li.textContent = reason.weight < 0 ? `${reason.reason} (lowers score)` : reason.reason;
+    why.appendChild(li);
+  }
+
+  badge.addEventListener("click", (event) => {
+    // Don't let Instagram treat this click as a click on the comment.
+    event.preventDefault();
+    event.stopPropagation();
+    why.hidden = !why.hidden;
+  });
+
+  bar.append(badge, why);
+  return bar;
+}
+
+// Update one comment on the page to match its score and the settings.
+function renderRecord(r) {
+  const level = settings.enabled && r.result ? r.result.level : "none";
+  const hide = settings.enabled && settings.hideFlagged && level !== "none";
+
+  // Only touch the page if something changed. Otherwise our own changes
+  // would trigger another scan, forever.
+  const key = [level, r.result && r.result.score, hide, r.result && r.result.reasons.map((x) => x.reason).join()].join("|");
+  const barMissing = level !== "none" && !(r.bar && r.bar.isConnected);
+  if (r.renderedKey === key && !barMissing) return;
+  r.renderedKey = key;
+
+  // Hiding is a personal filter: it only changes what YOU see.
+  r.container.style.display = hide ? "none" : "";
+  r.container.setAttribute(LEVEL_ATTR, level);
+
+  if (r.bar) r.bar.remove();
+  r.bar = null;
+  if (level !== "none") {
+    r.bar = buildBar(r);
+    r.container.appendChild(r.bar);
+  }
+}
+
+function renderAll() {
+  for (const r of records) renderRecord(r);
+}
+
+// ---------- Main loop ----------
+
+// Undo everything we did to the page (used when Instagram switches pages).
+function resetPage() {
+  for (const el of document.querySelectorAll(".mgt-bar")) el.remove();
+  for (const el of document.querySelectorAll(`[${SEEN_ATTR}]`)) {
+    el.removeAttribute(SEEN_ATTR);
+    el.removeAttribute(LEVEL_ATTR);
+    el.style.display = "";
+  }
+  records = [];
+  currentUrl = location.href;
+}
+
+function scanForComments() {
+  if (location.href !== currentUrl) resetPage();
+  if (!isPostPage()) return;
+
+  collectNewComments();
+  scoreAll();
+  renderAll();
+}
+
+// True if a page change was made by us (adding/removing our label bar),
+// so we can ignore it instead of scanning again.
+function isOurOwnChange(mutation) {
+  const nodes = [...mutation.addedNodes, ...mutation.removedNodes];
+  if (nodes.length > 0 && nodes.every((n) => n.nodeType === 1 && n.classList.contains("mgt-bar"))) {
+    return true;
+  }
+  return mutation.target.nodeType === 1 && mutation.target.closest(".mgt-bar") !== null;
 }
 
 // Instagram loads comments gradually (scrolling, "load more", opening replies)
@@ -101,11 +253,46 @@ function scanForComments() {
 // We "debounce" the scan: wait until the page stops changing for 300ms,
 // then scan once, instead of scanning on every tiny change.
 let scanTimer = null;
-const observer = new MutationObserver(() => {
+function scheduleScan() {
   clearTimeout(scanTimer);
   scanTimer = setTimeout(scanForComments, 300);
+}
+
+const observer = new MutationObserver((mutations) => {
+  if (mutations.every(isOurOwnChange)) return;
+  scheduleScan();
 });
 observer.observe(document.body, { childList: true, subtree: true });
 
-console.log(LOG_PREFIX, "content script loaded");
-scanForComments();
+// Counts shown in the popup.
+function getStats() {
+  const scored = records.filter((r) => r.result);
+  const flagged = scored.filter((r) => r.result.level !== "none");
+  return {
+    onPost: isPostPage(),
+    scanned: scored.length,
+    suspicious: flagged.filter((r) => r.result.level === "suspicious").length,
+    likely: flagged.filter((r) => r.result.level === "likely").length,
+    hidden: settings.enabled && settings.hideFlagged ? flagged.length : 0,
+  };
+}
+
+// The popup asks for stats with a message.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message && message.type === "mgt:getStats") sendResponse(getStats());
+});
+
+// When the popup changes a setting, re-score and re-draw right away.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "sync") return;
+  for (const [key, change] of Object.entries(changes)) settings[key] = change.newValue;
+  scoreAll();
+  renderAll();
+});
+
+// Load saved settings, then do the first scan.
+chrome.storage.sync.get(MGT.DEFAULT_SETTINGS, (saved) => {
+  settings = { ...MGT.DEFAULT_SETTINGS, ...saved };
+  console.log(LOG_PREFIX, "content script loaded", settings);
+  scanForComments();
+});

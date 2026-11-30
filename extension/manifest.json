@@ -1,12 +1,18 @@
 {
   "manifest_version": 3,
   "name": "MGT Bot Remover",
-  "version": "0.1.0",
-  "description": "Phase 1 feasibility spike: finds Instagram comments on a post, outlines them, and logs them to the console.",
+  "version": "0.3.0",
+  "description": "Flags likely bot comments on Instagram posts, explains why, and lets you hide them.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "MGT Bot Remover",
+    "default_popup": "popup/popup.html"
+  },
   "content_scripts": [
     {
       "matches": ["https://www.instagram.com/*"],
-      "js": ["content.js"],
+      "js": ["settings.js", "rules/engine.js", "rules/spam.js", "content.js"],
+      "css": ["styles.css"],
       "run_at": "document_idle"
     }
   ]
