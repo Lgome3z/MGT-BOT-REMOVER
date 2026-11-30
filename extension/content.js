@@ -137,7 +137,11 @@ function collectNewComments() {
 function scoreAll() {
   const author = getPostAuthor();
 
-  for (const r of records) {
+  // Facts that need the whole comment section, like copy-pasted text
+  // across accounts (rules/behavior.js). Same order as `records`.
+  const contexts = MGT.buildContext(records);
+
+  records.forEach((r, i) => {
     r.isAuthor = author !== null && r.username === author;
     const profile = r.profile || null;
     r.input = {
@@ -146,11 +150,11 @@ function scoreAll() {
       // If the picture wasn't on the page, the profile lookup can tell us.
       hasDefaultAvatar:
         r.hasDefaultAvatar === null && profile && !profile.missing ? profile.hasDefaultAvatar : r.hasDefaultAvatar,
-      context: {},
+      context: contexts[i],
       profile,
     };
     r.result = r.isAuthor ? null : MGT.scoreComment(r.input, settings.sensitivity);
-  }
+  });
 }
 
 // Tier 2 (Phase 4): if the user turned on profile lookups, look up the

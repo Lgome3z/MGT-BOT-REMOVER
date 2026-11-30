@@ -40,7 +40,7 @@
   const SCAM_PHRASES = [
     /\b(bitcoin|btc|crypto|forex|binary options?)\b/,
     /\bpassive income\b/,
-    /\bearn(ed|ing)? (up to )?\$\s?\d/,
+    /\bearn(ed|ing)? (up to )?\$\s?\d[\d,.]*k?/,
     /\$\s?\d[\d,]*k? (a|per|every) (day|week)/,
     /\bwhats ?app\b/,
     /\btelegram\b/,
